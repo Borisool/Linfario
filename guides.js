@@ -1,10 +1,9 @@
 /*
- * Schede e approfondimenti, uno per specie (la parte centrale dell'id del QR).
+ * Schede e approfondimenti, uno per specie (stesso id di dati.js).
  * - freddo: sotto questa temperatura (°C) la pianta va riportata dentro
  */
 window.LINFARIO_GUIDES = {
   ficus: {
-    luceBreve: 'Luce diffusa',
     acqua: 'test dito: se è secca, bagna',
     luce: 'diffusa, niente sole diretto',
     temperatura: 'casa normale (18–24°C), no spifferi',
@@ -17,8 +16,7 @@ window.LINFARIO_GUIDES = {
       ['Curiosità in 10 secondi', 'È un albero tropicale in miniatura; in natura può crescere moltissimo e odia essere ruotato spesso.'],
     ],
   },
-  potos: {
-    luceBreve: 'Anche poca luce',
+  pothos: {
     acqua: 'bagna quando i primi 2–3 cm di terra sono asciutti',
     luce: 'diffusa, sopporta anche la penombra',
     temperatura: 'casa normale (18–26°C)',
@@ -32,7 +30,6 @@ window.LINFARIO_GUIDES = {
     ],
   },
   monstera: {
-    luceBreve: 'Luce indiretta',
     acqua: 'bagna quando i primi 3 cm di terra sono asciutti',
     luce: 'tanta ma indiretta, niente sole forte',
     temperatura: '18–27°C, meglio con un po’ di umidità',
@@ -46,7 +43,6 @@ window.LINFARIO_GUIDES = {
     ],
   },
   spatifillo: {
-    luceBreve: 'Mezz’ombra',
     acqua: 'terra appena umida, mai fradicia',
     luce: 'mezz’ombra luminosa, niente sole diretto',
     temperatura: '18–26°C, lontano da correnti fredde',
@@ -60,7 +56,6 @@ window.LINFARIO_GUIDES = {
     ],
   },
   orchidea: {
-    luceBreve: 'Luce filtrata',
     acqua: 'immersione di 10 minuti, poi falla scolare bene',
     luce: 'filtrata, mai sole diretto',
     temperatura: '18–25°C, aria non troppo secca',
@@ -74,7 +69,6 @@ window.LINFARIO_GUIDES = {
     ],
   },
   cactus: {
-    luceBreve: 'Pieno sole',
     acqua: 'solo a terra completamente asciutta, d’inverno quasi niente',
     luce: 'tantissima, anche sole diretto',
     temperatura: '18–30°C, d’inverno meglio al fresco (10–15°C)',
@@ -88,7 +82,6 @@ window.LINFARIO_GUIDES = {
     ],
   },
   sansevieria: {
-    luceBreve: 'Si adatta a tutto',
     acqua: 'solo a terra completamente asciutta',
     luce: 'meglio luminosa e indiretta, sopporta la penombra',
     temperatura: '18–27°C, lontano dal freddo',
@@ -97,12 +90,11 @@ window.LINFARIO_GUIDES = {
     approfondimenti: [
       ['Come capire se sto sbagliando acqua?', 'Foglie molli e gialle alla base = troppa acqua; foglie sottili e raggrinzite = sete.'],
       ['Perché le foglie si piegano?', 'Di solito troppa acqua o poca luce. Lascia asciugare bene la terra e spostala in un punto più luminoso.'],
-      ['Pulisce davvero l’aria di casa?', 'Pochissimo: in una stanza vera l’effetto è trascurabile. Per cambiare aria funziona meglio aprire la finestra.'],
+      ['Ogni quanto va rinvasata?', 'Raramente: sta bene anche stretta. Cambiale vaso ogni 2–3 anni, o quando le radici lo deformano, con terra che lasci scorrere l’acqua.'],
       ['Ho cani o gatti: è un problema?', 'Sì, è tossica se masticata: può dare nausea, vomito e diarrea. Tienila fuori portata.'],
     ],
   },
   calathea: {
-    luceBreve: 'Luce soffusa',
     acqua: 'terra appena umida, acqua poco calcarea',
     luce: 'soffusa, mai sole diretto',
     temperatura: '18–26°C, aria umida e niente spifferi',
@@ -116,7 +108,6 @@ window.LINFARIO_GUIDES = {
     ],
   },
   basilico: {
-    luceBreve: 'Tanto sole',
     acqua: 'terra sempre un po’ umida, bagna alla base',
     luce: 'tanta, con qualche ora di sole al giorno',
     temperatura: '18–28°C, teme il freddo',
@@ -130,7 +121,6 @@ window.LINFARIO_GUIDES = {
     ],
   },
   stella: {
-    luceBreve: 'Molta luce',
     acqua: 'bagna quando la superficie è asciutta e svuota il sottovaso',
     luce: 'tanta ma indiretta',
     temperatura: '16–22°C, niente correnti né termosifoni',
@@ -141,6 +131,32 @@ window.LINFARIO_GUIDES = {
       ['Che faccio dopo Natale?', 'Tienila in un punto luminoso e bagnala meno. In primavera accorciala a circa 10–15 cm e cambiale la terra: ributterà foglie verdi.'],
       ['Come torna rossa?', 'Da ottobre, per circa 8 settimane, le servono 14 ore di buio completo ogni notte e tanta luce di giorno. Le parti rosse sono foglie, non fiori.'],
       ['Ho cani o gatti: è un problema?', 'È meno pericolosa di quanto si dica, ma il lattice bianco irrita bocca, stomaco e pelle. Meglio fuori portata.'],
+    ],
+  },
+  rosmarino: {
+    acqua: 'solo quando la terra è asciutta anche sotto la superficie',
+    luce: 'pieno sole, almeno 6 ore al giorno',
+    temperatura: '10–30°C, sopporta brevi gelate leggere',
+    difficolta: 'facile (il rischio è bagnarlo troppo)',
+    freddo: 0,
+    approfondimenti: [
+      ['Come capire se sto sbagliando acqua?', 'Aghi scuri o gialli e terra bagnata = troppa acqua; aghi secchi che cadono e terra polverosa = sete vera.'],
+      ['Come lo raccolgo senza rovinarlo?', 'Taglia le punte verdi e tenere, mai il legno vecchio senza foglie: da lì fatica a ributtare.'],
+      ['Posso tenerlo in casa?', 'Solo per poco: dentro ha poca luce e aria ferma. Sta molto meglio su un balcone o un davanzale esterno.'],
+      ['Ho cani o gatti: è un problema?', 'No, non è considerato tossico per cani e gatti. Meglio comunque non fargliene mangiare molto.'],
+    ],
+  },
+  lavanda: {
+    acqua: 'solo a terra asciutta, bagnando alla base e non i fiori',
+    luce: 'pieno sole, almeno 6 ore al giorno',
+    temperatura: '10–30°C, sopporta il freddo se la terra è asciutta',
+    difficolta: 'facile (vuole sole e terra che scoli bene)',
+    freddo: 0,
+    approfondimenti: [
+      ['Quando va potata?', 'Dopo la fioritura: accorcia gli steli sfioriti e un po’ di verde, senza arrivare al legno nudo. Resta compatta e rifiorisce meglio.'],
+      ['Perché ingrigisce o si svuota al centro?', 'Di solito troppa acqua, poca luce o nessuna potatura. Una lavanda vecchia, però, si lignifica naturalmente.'],
+      ['Come essicco i fiori?', 'Taglia gli steli quando i fiori iniziano ad aprirsi, legali a mazzetto e appendili a testa in giù, al buio e all’asciutto, per un paio di settimane.'],
+      ['Ho cani o gatti: è un problema?', 'Sì, se ne mangiano molta può dare vomito e inappetenza. Tienila fuori portata e non usare l’olio essenziale vicino a loro.'],
     ],
   },
 };

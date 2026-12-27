@@ -1,28 +1,46 @@
 (() => {
   'use strict';
 
-  const PLANTS = window.LINFARIO_PLANTS;
-  const STORAGE_KEY = 'linfario.v2';
-  // Data saved under the app's previous name
-  const OLD_KEY = 'bloomerang.v2';
-  const LEGACY_KEY = 'bloomerang.plant.v1'; // single-plant version
-  const MS_PER_DAY = 86400000;
-  const SCAN_INTERVAL_MS = 120;
+  const SPECIE = window.LINFARIO_SPECIE;
+  const CARATTERI = window.LINFARIO_CARATTERI;
   const GUIDES = window.LINFARIO_GUIDES;
-  const STATE_LABELS = { ok: 'Ok', presto: 'Presto', sete: 'Sete' };
+  const R = window.LINFARIO_REGISTRO;
+  const SCAN_INTERVAL_MS = 120;
+  const OLD_SPECIES = { potos: 'pothos' }; // renamed after the first QR codes
+  const STATI = { ok: 'Ok', inCalo: 'In calo', aSecco: 'A secco', troppa: 'Troppa acqua' };
+  const RARITA = { comune: 'Comune', rara: 'Rara', esclusiva: 'Esclusiva', segreta: 'Segreta' };
+  const SFONDI = { inCalo: '#5c4618', aSecco: '#5c2418', troppa: '#1d3f5c' };
+  // The test panel exists only on the developer's computer, never on linfario.it
+  const LOCALE = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
   const $ = (id) => document.getElementById(id);
   const el = {
     body: document.body,
+    views: { home: $('view-home'), specie: $('view-specie'), vaso: $('view-vaso') },
+    homeTabs: [$('tab-vasi'), $('tab-erbario')],
+    homePanels: [$('panel-vasi'), $('panel-erbario')],
+    filtri: $('filtri'),
+    vasi: $('vasi'),
+    vuoto: $('vuoto'),
+    vuotoTesto: $('vuoto-testo'),
+    erbarioTotale: $('erbario-totale'),
+    erbarioBarra: $('erbario-barra'),
+    erbario: $('erbario'),
+    specieNome: $('specie-nome'),
+    specieProgresso: $('specie-progresso'),
+    specieVasi: $('specie-vasi'),
+    aggiungiBtn: $('aggiungi-btn'),
     coldBanner: $('cold-banner'),
     coldText: $('cold-text'),
     tabs: [$('tab-btn-plant'), $('tab-btn-guide')],
     panels: [$('panel-plant'), $('panel-guide')],
     locIndoor: $('loc-btn-indoor'),
     locOutdoor: $('loc-btn-outdoor'),
+    plantCard: $('plant-card'),
     statusLabel: $('status-label'),
     plantName: $('plant-name'),
     character: $('plant-character'),
+    rarita: $('plant-rarita'),
     species: $('plant-species'),
     light: $('plant-light'),
     interval: $('plant-interval'),
@@ -31,9 +49,14 @@
     waterTrack: $('water-track'),
     waterFill: $('water-fill'),
     lastWatered: $('last-watered'),
+    undoBtn: $('undo-btn'),
     phrase: $('phrase'),
     waterBtn: $('water-btn'),
     editBtn: $('edit-btn'),
+    ambiente: $('ambiente'),
+    pecTitolo: $('peculiarita-titolo'),
+    pecTesto: $('peculiarita-testo'),
+    specieLink: $('specie-link'),
     guideEyebrow: $('guide-eyebrow'),
     guideWater: $('guide-water'),
     guideLight: $('guide-light'),
@@ -42,181 +65,90 @@
     guideMore: $('guide-more'),
     accordion: $('accordion-template'),
     toast: $('toast'),
-    menuBtn: $('menu-btn'),
-    menu: $('menu'),
-    plantList: $('plant-list'),
-    previewBtns: $('preview-btns'),
     installBtn: $('install-btn'),
     edit: $('edit-modal'),
     editForm: $('edit-form'),
     editName: $('edit-name'),
-    editPhrases: { ok: $('edit-phrase-ok'), presto: $('edit-phrase-presto'), sete: $('edit-phrase-sete') },
-    fixedSpecies: $('fixed-species'),
-    fixedCharacter: $('fixed-character'),
-    fixedWater: $('fixed-water'),
+    editPhrases: { ok: $('edit-phrase-ok'), inCalo: $('edit-phrase-incalo'), aSecco: $('edit-phrase-asecco') },
+    removeBtn: $('remove-btn'),
+    confirm: $('confirm'),
+    confirmText: $('confirm-text'),
+    confirmBtn: $('confirm-btn'),
+    carta: $('carta'),
+    cartaCorpo: $('carta-corpo'),
+    reveal: $('reveal'),
+    revealEsito: $('reveal-esito'),
+    revealCarta: $('reveal-carta'),
+    revealSpecie: $('reveal-specie'),
+    revealTitolo: $('reveal-titolo'),
+    revealRarita: $('reveal-rarita'),
+    revealFrase: $('reveal-frase'),
+    revealForm: $('reveal-form'),
+    revealEtichetta: $('reveal-etichetta'),
     scanBtn: $('scan-btn'),
+    vuotoScan: $('vuoto-scan'),
     scanner: $('scanner'),
     scanVideo: $('scan-video'),
     scanMsg: $('scan-msg'),
   };
 
-  /* ---------- Dates ---------- */
+  /* ---------- Helpers ---------- */
 
-  // Local calendar day as "YYYY-MM-DD", so time zones and DST never shift the count
-  function dayKey(date = new Date()) {
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  }
-
-  function parseDay(key) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
-    return match ? Date.UTC(+match[1], +match[2] - 1, +match[3]) : NaN;
-  }
-
-  function daysSince(key) {
-    const diff = Math.round((parseDay(dayKey()) - parseDay(key)) / MS_PER_DAY);
-    return Number.isFinite(diff) ? Math.max(0, diff) : 0;
-  }
-
-  /* ---------- Storage ---------- */
-
-  function readJson(key) {
-    try {
-      const value = JSON.parse(window.localStorage.getItem(key));
-      return value && typeof value === 'object' ? value : null;
-    } catch {
-      return null;
+  // Text always goes through textContent: labels are written by the user
+  function h(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (key === 'class') node.className = value;
+      else if (key === 'onclick') node.addEventListener('click', value);
+      else node.setAttribute(key, value);
     }
+    node.append(...children.filter((c) => c !== null));
+    return node;
   }
 
-  // Same data, with the plant ids moved to the new name
-  function readOldStore() {
-    const old = readJson(OLD_KEY);
-    if (!old) return null;
-    const rename = (id) => String(id).replace(/^bloomerang:/, 'linfario:');
-    const renameKeys = (map) => Object.fromEntries(Object.entries(map || {}).map(([id, value]) => [rename(id), value]));
-    return {
-      active: rename(old.active),
-      watered: renameKeys(old.watered),
-      rotation: renameKeys(old.rotation),
-      outdoor: renameKeys(old.outdoor),
-      custom: renameKeys(old.custom),
-    };
+  function badge(rarita) {
+    return h('span', { class: `badge-rarita b-${rarita}` }, RARITA[rarita]);
   }
 
-  function loadStore() {
-    const saved = readJson(STORAGE_KEY) || readOldStore() || {};
-    const data = {
-      active: findPlant(saved.active) ? saved.active : PLANTS[0].id,
-      watered: { ...saved.watered },
-      rotation: { ...saved.rotation },
-      outdoor: { ...saved.outdoor }, // id -> true
-      custom: { ...saved.custom }, // id -> { name, phrases: { ok, presto, sete } }
-    };
-    if (!saved.watered) {
-      const legacy = readJson(LEGACY_KEY);
-      if (legacy && Number.isFinite(parseDay(legacy.lastWateredDate))) {
-        data.watered['linfario:ficus:saggio'] = legacy.lastWateredDate;
-      }
-    }
-    return data;
+  function setBadge(node, rarita) {
+    node.className = `badge-rarita b-${rarita}`;
+    node.textContent = RARITA[rarita];
   }
 
-  function saveStore() {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-    } catch {
-      // Private mode or full storage: the app keeps working until it is closed
-    }
+  function setBordo(node, rarita) {
+    for (const r of Object.keys(RARITA)) node.classList.toggle(`r-${r}`, r === rarita);
   }
 
-  /* ---------- Plants ---------- */
-
-  function findPlant(id) {
-    return PLANTS.find((p) => p.id === id);
-  }
-
-  function guideOf(p) {
-    return GUIDES[p.id.split(':')[1]];
-  }
-
-  function nameOf(p) {
-    return (store.custom[p.id] && store.custom[p.id].name) || p.nomePianta;
-  }
-
-  function customPhrase(p, state) {
-    const custom = store.custom[p.id];
-    return (custom && custom.phrases && custom.phrases[state]) || '';
-  }
-
-  // Outdoors the soil dries faster in the warm months and slower in winter
-  function intervalOf(p) {
-    if (!store.outdoor[p.id]) return { days: p.intervalloGiorni, season: '' };
-    const month = new Date().getMonth(); // 0 = January
-    let factor = 1.15;
-    let season = 'mesi freddi';
-    if (month >= 4 && month <= 8) {
-      factor = 0.6;
-      season = 'mesi caldi';
-    } else if (month === 2 || month === 3 || month === 9) {
-      factor = 0.85;
-      season = 'mezza stagione';
-    }
-    return { days: Math.round(p.intervalloGiorni * factor), season };
-  }
-
-  function computeStatus(p) {
-    const interval = intervalOf(p).days;
-    const elapsed = daysSince(store.watered[p.id] || dayKey());
-    const remaining = interval - elapsed;
-    let state = 'ok';
-    if (remaining <= 0) state = 'sete';
-    else if (remaining <= p.sogliaPresto) state = 'presto';
-    return { state, elapsed, remaining, interval };
-  }
-
-  // Made-up days matching the state picked in the menu; nothing is saved
-  function previewStatus(p, state) {
-    const interval = intervalOf(p).days;
-    const remaining = { ok: interval, presto: p.sogliaPresto, sete: -1 }[state];
-    return { state, remaining, elapsed: interval - remaining, interval };
-  }
-
-  function pluralDays(n) {
+  function giorni(n) {
     return n === 1 ? '1 giorno' : `${n} giorni`;
   }
 
-  function formatCountdown(remaining) {
-    if (remaining === 0) return 'da annaffiare oggi';
-    return remaining > 0 ? `tra ${pluralDays(remaining)}` : `in ritardo di ${pluralDays(-remaining)}`;
+  function countdown(mancano) {
+    if (mancano === 0) return 'da annaffiare oggi';
+    return mancano > 0 ? `tra ${giorni(mancano)}` : `in ritardo di ${giorni(-mancano)}`;
   }
 
-  function formatElapsed(elapsed) {
-    if (elapsed === 0) return 'oggi';
-    return elapsed === 1 ? 'ieri' : `${elapsed} giorni fa`;
+  function trascorso(n) {
+    if (n === 0) return 'oggi';
+    return n === 1 ? 'ieri' : `${n} giorni fa`;
   }
 
-  // Walks through the phrases in order, so none repeats before all have been shown
-  function nextPhrase(p, kind) {
-    const key = `${p.id}:${kind}`;
-    const list = p.frasi[kind];
-    const last = store.rotation[key];
-    const index = Number.isInteger(last) ? (last + 1) % list.length : 0;
-    store.rotation[key] = index;
-    saveStore();
-    return list[index];
+  function dataLeggibile(key) {
+    const [y, m, d] = String(key).split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
   }
 
-  /* ---------- Rendering ---------- */
+  // The label, or the species name, numbered when there are several pots
+  function nomeVaso(v) {
+    if (v.etichetta) return v.etichetta;
+    const fratelli = R.esemplari(v.specieId);
+    const nome = R.trovaSpecie(v.specieId).nome;
+    return fratelli.length > 1 ? `${nome} · vaso ${fratelli.findIndex((f) => f.instanceId === v.instanceId) + 1}` : nome;
+  }
 
-  const store = loadStore();
-  let plant = findPlant(store.active);
-  let preview = null; // state forced from the menu, or null for the real one
-  let phraseKey = '';
-  let renderedDay = '';
-
-  function phraseKeyFor(state) {
-    return `${plant.id}:${state}:${customPhrase(plant, state)}`;
+  function progresso(specieId) {
+    const tutti = CARATTERI.filter((c) => !specieId || c.specieId === specieId);
+    return { trovati: tutti.filter((c) => R.scoperta(c.id)).length, totale: tutti.length };
   }
 
   let toastTimer = 0;
@@ -227,60 +159,75 @@
     toastTimer = window.setTimeout(() => el.toast.classList.remove('visible'), 2600);
   }
 
+  function checkSaved() {
+    if (!R.salvato()) showToast('Il browser non salva i dati: controlla spazio o navigazione privata.');
+  }
+
+  function askConfirm(text, action, onYes) {
+    el.confirmText.textContent = text;
+    el.confirmBtn.textContent = action;
+    el.confirm.returnValue = '';
+    el.confirm.onclose = () => {
+      if (el.confirm.returnValue === 'si') onYes();
+    };
+    el.confirm.showModal();
+  }
+
+  /* ---------- Routes ---------- */
+
+  // #/ · #/erbario · #/specie/<id> · #/vaso/<instanceId>
+  let vaso = null; // the pot on screen
+  let specie = null; // the species on screen
+  let shownHash = null;
+  let renderedDay = '';
+  let filtro = '';
+  let preview = null; // state forced from the test panel
+  let phraseKey = '';
+
   function render() {
-    const status = preview ? previewStatus(plant, preview) : computeStatus(plant);
-    const { state, remaining, elapsed, interval } = status;
-    const { season } = intervalOf(plant);
-    const outdoor = Boolean(store.outdoor[plant.id]);
-    const guide = guideOf(plant);
-    const name = nameOf(plant);
+    const [, page, id] = window.location.hash.split('/');
+    vaso = page === 'vaso' ? R.trova(id) || null : null;
+    specie = page === 'specie' ? R.trovaSpecie(id) || null : null;
+    const view = vaso ? 'vaso' : specie ? 'specie' : 'home';
+    for (const [name, node] of Object.entries(el.views)) node.hidden = name !== view;
 
-    el.body.dataset.state = state;
-    const root = document.documentElement.style;
-    root.setProperty('--char', plant.colori.ok);
-    root.setProperty('--phrase-bg', plant.colori[state]);
-    root.setProperty('--phrase-text', plant.colori.testo);
-    root.setProperty('--phrase-accent', plant.colori.accento);
+    setTheme();
+    if (view === 'vaso') renderVaso();
+    else if (view === 'specie') renderSpecie();
+    else renderHome(page === 'erbario' ? 1 : 0);
     syncBrowserBar();
+    renderedDay = R.dayKey();
+  }
 
-    el.locIndoor.setAttribute('aria-pressed', String(!outdoor));
-    el.locOutdoor.setAttribute('aria-pressed', String(outdoor));
-    el.coldBanner.hidden = !outdoor;
-    el.coldText.textContent = `Occhio al freddo: sotto i ${guide.freddo}°C portala dentro.`;
+  function go(hash) {
+    window.location.hash = hash;
+    openRoute();
+  }
 
-    el.statusLabel.textContent = STATE_LABELS[state] + (preview ? ' (prova)' : '');
-    el.plantName.textContent = name;
-    el.character.textContent = `«${plant.nomeCarattere}»`;
-    el.species.textContent = plant.nomePianta;
-    el.light.textContent = guide.luceBreve;
-    el.interval.textContent = `Ogni ${pluralDays(interval)}`;
-    document.title = `${name} · Linfario`;
+  function openRoute() {
+    if (shownHash === window.location.hash) return; // already drawn by go()
+    shownHash = window.location.hash;
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    preview = null;
+    phraseKey = '';
+    setTab(0);
+    render();
+    window.scrollTo(0, 0);
+  }
 
-    const percent = Math.max(0, Math.min(100, Math.round((remaining / interval) * 100)));
-    const countdown = formatCountdown(remaining);
-    el.waterPercent.textContent = `${percent}%`;
-    el.waterCountdown.textContent = countdown;
-    el.waterFill.style.width = `${percent}%`;
-    el.waterTrack.setAttribute('aria-valuenow', String(percent));
-    el.waterTrack.setAttribute('aria-valuetext', `${percent}%, ${countdown}`);
-    el.lastWatered.textContent = `Ultima annaffiatura: ${formatElapsed(elapsed)}`;
-
-    const key = phraseKeyFor(state);
-    if (key !== phraseKey) {
-      phraseKey = key;
-      el.phrase.textContent = customPhrase(plant, state) || nextPhrase(plant, state);
+  // Without a character the interface keeps its own green
+  function setTheme(carattere, stato = 'ok') {
+    const root = document.documentElement.style;
+    el.body.dataset.state = stato;
+    if (!carattere) {
+      for (const name of ['--char', '--phrase-bg', '--phrase-text', '--phrase-accent']) root.removeProperty(name);
+      return;
     }
-
-    const when = season ? `ogni ${pluralDays(interval)}, ${season}` : `ogni ${pluralDays(interval)}`;
-    el.guideEyebrow.textContent = `Scheda · ${plant.nomePianta}`;
-    el.guideWater.textContent = `${when} (${guide.acqua})`;
-    el.guideLight.textContent = guide.luce;
-    el.guideTemp.textContent = guide.temperatura;
-    el.guideCare.textContent = guide.difficolta;
-    renderAccordions(guide);
-
-    renderMenu();
-    renderedDay = dayKey();
+    const sfondi = { ok: carattere.base, ...SFONDI, ...carattere.sfondi };
+    root.setProperty('--char', carattere.base);
+    root.setProperty('--phrase-bg', sfondi[stato]);
+    root.setProperty('--phrase-text', '#f7f4ec');
+    root.setProperty('--phrase-accent', carattere.coloreBordo);
   }
 
   // The browser's own bar follows the page background
@@ -293,6 +240,177 @@
     for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = color;
   }
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncBrowserBar);
+
+  /* ---------- Lists ---------- */
+
+  function vasoCard(v) {
+    const carattere = R.trovaCarattere(v.carattereId);
+    const s = R.statoAcqua(v);
+    const fill = h('span', { class: 'mini-fill' });
+    fill.style.width = `${s.percento}%`;
+    return h(
+      'a',
+      { class: `vaso-card r-${carattere.rarita}`, href: `#/vaso/${v.instanceId}`, 'data-state': s.stato },
+      h('span', { class: 'vaso-top' }, h('strong', { class: 'vaso-nome' }, nomeVaso(v)), badge(carattere.rarita)),
+      h(
+        'span',
+        { class: 'vaso-sub' },
+        v.etichetta ? `${R.trovaSpecie(v.specieId).nome} · «${carattere.titolo}»` : `«${carattere.titolo}»`
+      ),
+      h('span', { class: 'mini-track' }, fill),
+      h('span', { class: 'vaso-stato' }, h('strong', {}, STATI[s.stato]), ` · ${countdown(s.mancano)}`)
+    );
+  }
+
+  function renderHome(tab) {
+    document.title = tab ? 'Erbario · Linfario' : 'Linfario';
+    el.homeTabs.forEach((node, i) => {
+      if (i === tab) node.setAttribute('aria-current', 'page');
+      else node.removeAttribute('aria-current');
+    });
+    el.homePanels.forEach((node, i) => (node.hidden = i !== tab));
+    if (tab) {
+      renderErbario();
+      return;
+    }
+    const tutti = R.esemplari();
+    const visibili = tutti.filter((v) => !filtro || v.posto === filtro);
+    el.filtri.hidden = !tutti.length;
+    for (const btn of el.filtri.children) btn.setAttribute('aria-pressed', String(btn.dataset.filtro === filtro));
+    el.vasi.replaceChildren(...visibili.map(vasoCard));
+    el.vuoto.hidden = visibili.length > 0;
+    el.vuotoScan.hidden = tutti.length > 0;
+    el.vuotoTesto.textContent = tutti.length
+      ? `Nessuna pianta ${filtro === 'casa' ? 'in casa' : 'fuori'}, per ora.`
+      : 'Scansiona il QR sul vaso: scoprirai quale carattere ti è capitato.';
+  }
+
+  function renderErbario() {
+    const { trovati, totale } = progresso();
+    el.erbarioTotale.textContent = `${trovati} / ${totale}`;
+    el.erbarioBarra.style.width = `${(trovati / totale) * 100}%`;
+    const ordine = Object.keys(RARITA);
+    el.erbario.replaceChildren(
+      ...SPECIE.map((s) => {
+        const p = progresso(s.id);
+        const carte = CARATTERI.filter((c) => c.specieId === s.id).sort(
+          (a, b) => ordine.indexOf(a.rarita) - ordine.indexOf(b.rarita)
+        );
+        return h(
+          'section',
+          { class: 'erbario-specie' },
+          h('h2', {}, `${s.nome} · ${p.trovati} / ${p.totale}`),
+          h('div', { class: 'carte' }, ...carte.map(erbarioCard))
+        );
+      })
+    );
+  }
+
+  function erbarioCard(c) {
+    if (!R.scoperta(c.id)) {
+      return h('div', { class: 'carta-chiusa', role: 'img', 'aria-label': 'Carattere non ancora trovato' }, '???');
+    }
+    return h(
+      'button',
+      { type: 'button', class: `carta-aperta r-${c.rarita}`, onclick: () => openCarta(c) },
+      h('strong', {}, c.titolo),
+      badge(c.rarita)
+    );
+  }
+
+  function openCarta(c) {
+    const { dataPrimaScoperta, volteTrovato } = R.scoperta(c.id);
+    const vivi = R.esemplari(c.specieId).filter((v) => v.carattereId === c.id);
+    el.cartaCorpo.className = `carta-corpo r-${c.rarita}`;
+    el.cartaCorpo.replaceChildren(
+      h('span', { class: 'guide-eyebrow' }, R.trovaSpecie(c.specieId).nome),
+      h('h2', { class: 'guide-title', id: 'carta-titolo' }, c.titolo),
+      badge(c.rarita),
+      h('p', { class: 'carta-frase' }, `“${c.frasi.ok[0]}”`),
+      h(
+        'p',
+        { class: 'note' },
+        `Trovato la prima volta il ${dataLeggibile(dataPrimaScoperta)} · ${volteTrovato === 1 ? '1 volta' : `${volteTrovato} volte`}`
+      ),
+      vivi.length
+        ? h('a', { class: 'btn btn-secondary', href: `#/vaso/${vivi[0].instanceId}` }, 'Apri la scheda')
+        : h('p', { class: 'note' }, 'Ora non hai vasi con questo carattere.')
+    );
+    el.carta.showModal();
+  }
+
+  function renderSpecie() {
+    const p = progresso(specie.id);
+    document.title = `${specie.nome} · Linfario`;
+    el.specieNome.textContent = specie.nome;
+    el.specieProgresso.textContent = `Caratteri scoperti: ${p.trovati} / ${p.totale}`;
+    el.specieVasi.replaceChildren(...R.esemplari(specie.id).map(vasoCard));
+  }
+
+  /* ---------- Pot page ---------- */
+
+  function pickPhrase(list) {
+    const altre = list.filter((text) => text !== el.phrase.textContent);
+    const from = altre.length ? altre : list;
+    return from[Math.floor(Math.random() * from.length)];
+  }
+
+  function renderVaso() {
+    const carattere = R.trovaCarattere(vaso.carattereId);
+    const sp = R.trovaSpecie(vaso.specieId);
+    const guide = GUIDES[sp.id];
+    const s = preview ? R.statoFinto(vaso, preview) : R.statoAcqua(vaso);
+    const { stagione } = R.intervallo(vaso);
+    const fuori = vaso.posto === 'fuori';
+    const nome = nomeVaso(vaso);
+    const month = new Date().getMonth();
+
+    setTheme(carattere, s.stato);
+    document.title = `${nome} · Linfario`;
+    setBordo(el.plantCard, carattere.rarita);
+    el.locIndoor.setAttribute('aria-pressed', String(!fuori));
+    el.locOutdoor.setAttribute('aria-pressed', String(fuori));
+    el.coldBanner.hidden = !fuori || (month > 3 && month < 9); // October to April
+    el.coldText.textContent = guide.freddo
+      ? `Occhio al freddo: sotto i ${guide.freddo}°C portala dentro.`
+      : 'Occhio alle gelate forti: sotto 0°C riparala.';
+
+    el.statusLabel.textContent = STATI[s.stato] + (preview ? ' (prova)' : '');
+    el.plantName.textContent = nome;
+    el.character.textContent = `«${carattere.titolo}»`;
+    setBadge(el.rarita, carattere.rarita);
+    el.species.textContent = sp.nome;
+    el.light.textContent = sp.luce;
+    el.interval.textContent = `Ogni ${giorni(s.giorni)}`;
+
+    el.waterPercent.textContent = `${s.percento}%`;
+    el.waterCountdown.textContent = countdown(s.mancano);
+    el.waterFill.style.width = `${s.percento}%`;
+    el.waterTrack.setAttribute('aria-valuenow', String(s.percento));
+    el.waterTrack.setAttribute('aria-valuetext', `${s.percento}%, ${countdown(s.mancano)}`);
+    el.lastWatered.textContent = `Ultima annaffiatura: ${trascorso(s.trascorsi)}`;
+    el.undoBtn.hidden = Boolean(preview) || !R.innaffiataOggi(vaso);
+
+    const propria = (vaso.frasi && vaso.frasi[s.stato]) || '';
+    const key = `${vaso.instanceId}:${s.stato}:${propria}`;
+    if (key !== phraseKey) {
+      phraseKey = key;
+      el.phrase.textContent = propria || pickPhrase(carattere.frasi[s.stato]);
+    }
+
+    el.ambiente.textContent = sp.ambienteIdeale;
+    el.pecTitolo.textContent = sp.peculiarita.titolo;
+    el.pecTesto.textContent = sp.peculiarita.testo;
+    el.specieLink.href = `#/specie/${sp.id}`;
+    el.specieLink.textContent = `Tutti i tuoi vasi: ${sp.nome}`;
+
+    el.guideEyebrow.textContent = `Scheda · ${sp.nome}`;
+    el.guideWater.textContent = `ogni ${giorni(s.giorni)}${stagione ? `, ${stagione}` : ''} (${guide.acqua})`;
+    el.guideLight.textContent = guide.luce;
+    el.guideTemp.textContent = guide.temperatura;
+    el.guideCare.textContent = guide.difficolta;
+    renderAccordions(guide);
+  }
 
   let shownGuide = null;
   function renderAccordions(guide) {
@@ -308,109 +426,6 @@
     );
   }
 
-  function renderMenu() {
-    for (const item of el.plantList.children) {
-      const p = findPlant(item.dataset.id);
-      const { state } = computeStatus(p);
-      item.setAttribute('aria-pressed', String(p === plant));
-      item.querySelector('.plant-item-state').textContent = state === 'ok' ? '' : STATE_LABELS[state];
-      item.querySelector('.swatch').style.backgroundColor = p.colori[state];
-      item.querySelector('.plant-item-text').firstChild.textContent = nameOf(p);
-    }
-    for (const btn of el.previewBtns.children) {
-      btn.setAttribute('aria-pressed', String(btn.dataset.preview === (preview || '')));
-    }
-  }
-
-  function buildMenu() {
-    // Grouped by species, so the three Ficus stay together
-    const sorted = [...PLANTS].sort((a, b) => a.nomePianta.localeCompare(b.nomePianta, 'it'));
-    for (const p of sorted) {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'plant-item';
-      item.dataset.id = p.id;
-
-      const swatch = document.createElement('span');
-      swatch.className = 'swatch';
-      swatch.style.borderColor = p.colori.accento;
-
-      const text = document.createElement('span');
-      text.className = 'plant-item-text';
-      for (const value of [p.nomePianta, p.nomeCarattere]) {
-        const line = document.createElement('span');
-        line.textContent = value;
-        text.append(line);
-      }
-
-      // Next to the name, only when the plant needs attention
-      const state = document.createElement('span');
-      state.className = 'plant-item-state';
-      text.firstChild.after(' ', state);
-
-      item.append(swatch, text);
-      item.addEventListener('click', () => {
-        selectPlant(p.id);
-        el.menu.close();
-      });
-      el.plantList.append(item);
-    }
-  }
-
-  function selectPlant(id) {
-    plant = findPlant(id);
-    store.active = id;
-    // A plant seen for the first time starts counting from today
-    if (!store.watered[id]) store.watered[id] = dayKey();
-    saveStore();
-    render();
-  }
-
-  function water() {
-    preview = null;
-    store.watered[plant.id] = dayKey();
-    saveStore();
-    phraseKey = phraseKeyFor('ok'); // keep the thank-you phrase instead of an "ok" one
-    render();
-    el.phrase.textContent = nextPhrase(plant, 'innaffiata');
-    if (navigator.vibrate) navigator.vibrate(20);
-    showToast(`${nameOf(plant)}: timer azzerato.`);
-  }
-
-  function setOutdoor(outdoor) {
-    if (outdoor) store.outdoor[plant.id] = true;
-    else delete store.outdoor[plant.id];
-    saveStore();
-    render();
-  }
-
-  function openEdit() {
-    const custom = store.custom[plant.id] || {};
-    el.fixedSpecies.textContent = plant.nomePianta;
-    el.fixedCharacter.textContent = plant.nomeCarattere;
-    el.fixedWater.textContent = `ogni ${pluralDays(intervalOf(plant).days)}`;
-    el.editName.value = custom.name || '';
-    el.editName.placeholder = plant.nomePianta;
-    for (const [state, input] of Object.entries(el.editPhrases)) {
-      input.value = customPhrase(plant, state);
-    }
-    el.edit.showModal();
-  }
-
-  function saveEdit(event) {
-    event.preventDefault();
-    const clean = (input) => input.value.trim().replace(/\s+/g, ' ');
-    const phrases = {};
-    for (const [state, input] of Object.entries(el.editPhrases)) {
-      if (clean(input)) phrases[state] = clean(input);
-    }
-    store.custom[plant.id] = { name: clean(el.editName), phrases };
-    saveStore();
-    el.edit.close();
-    render();
-    showToast('Modifiche salvate.');
-  }
-
   function setTab(index) {
     el.tabs.forEach((tab, i) => {
       tab.setAttribute('aria-selected', String(i === index));
@@ -419,10 +434,101 @@
     });
   }
 
+  function water() {
+    const id = vaso.instanceId;
+    preview = null;
+    phraseKey = '';
+    R.innaffia(id);
+    render();
+    const grazie = R.trovaCarattere(vaso.carattereId).frasi.innaffiata;
+    if (grazie && el.body.dataset.state === 'ok') el.phrase.textContent = pickPhrase(grazie);
+    if (navigator.vibrate) navigator.vibrate(20);
+    showToast(`${nomeVaso(vaso)}: annaffiatura segnata.`);
+    checkSaved();
+  }
+
+  function undoWater() {
+    R.annullaInnaffiatura(vaso.instanceId);
+    render();
+    showToast('Annaffiatura di oggi annullata.');
+  }
+
+  function setPosto(posto) {
+    R.aggiorna(vaso.instanceId, { posto });
+    render();
+  }
+
+  const clean = (input) => input.value.trim().replace(/\s+/g, ' ');
+
+  function openEdit() {
+    el.editName.value = vaso.etichetta || '';
+    for (const [stato, input] of Object.entries(el.editPhrases)) {
+      input.value = (vaso.frasi && vaso.frasi[stato]) || '';
+    }
+    el.edit.showModal();
+  }
+
+  function saveEdit(event) {
+    event.preventDefault();
+    const frasi = {};
+    for (const [stato, input] of Object.entries(el.editPhrases)) frasi[stato] = clean(input);
+    R.aggiorna(vaso.instanceId, { etichetta: clean(el.editName), frasi });
+    el.edit.close();
+    render();
+    showToast('Modifiche salvate.');
+    checkSaved();
+  }
+
+  function removeVaso() {
+    const { instanceId, specieId } = vaso;
+    askConfirm(
+      `Rimuovere “${nomeVaso(vaso)}”? Perdi il vaso e le sue annaffiature. Il carattere resta nell’Erbario.`,
+      'Rimuovi',
+      () => {
+        R.rimuovi(instanceId);
+        go(R.esemplari(specieId).length ? `#/specie/${specieId}` : '#/');
+        showToast('Vaso rimosso.');
+      }
+    );
+  }
+
+  /* ---------- Draw and reveal ---------- */
+
+  let revealId = null;
+
+  function estraiERivela(specieId) {
+    const { esemplare, carattere, nuova } = R.estrai(specieId); // stored here, before the animation
+    go(`#/vaso/${esemplare.instanceId}`);
+    revealId = esemplare.instanceId;
+    el.revealEsito.textContent = nuova ? 'Nuova scoperta' : 'Collezione completa · nuovo vaso';
+    el.revealSpecie.textContent = R.trovaSpecie(specieId).nome;
+    el.revealTitolo.textContent = carattere.titolo;
+    setBadge(el.revealRarita, carattere.rarita);
+    setBordo(el.revealCarta, carattere.rarita);
+    el.revealFrase.textContent = `“${carattere.frasi.ok[0]}”`;
+    el.revealEtichetta.value = '';
+    el.reveal.showModal();
+    checkSaved();
+  }
+
+  function closeReveal() {
+    const etichetta = clean(el.revealEtichetta);
+    if (revealId && etichetta) R.aggiorna(revealId, { etichetta });
+    revealId = null;
+    render();
+  }
+
+  // A QR code opens the species: the first time it draws, later it shows the pots
+  function apriSpecie(specieId) {
+    if (R.esemplari(specieId).length) go(`#/specie/${specieId}`);
+    else estraiERivela(specieId);
+  }
+
   /* ---------- QR ---------- */
 
-  // Accepts a web link (https://linfario.it/?p=ficus:saggio) or the id alone, with or without "linfario:"
-  function plantIdFromQr(rawText) {
+  // Accepts https://linfario.it/?p=basilico, the id alone, and the older
+  // "ficus:saggio" and "linfario:ficus:saggio", which now open the species
+  function specieFromQr(rawText) {
     let id = String(rawText || '').trim();
     if (/^https?:\/\//i.test(id)) {
       try {
@@ -431,8 +537,9 @@
         return null;
       }
     }
-    if (!id.startsWith('linfario:')) id = `linfario:${id}`;
-    return findPlant(id) ? id : null;
+    id = id.toLowerCase().replace(/^linfario:/, '').split(':')[0];
+    id = Object.hasOwn(OLD_SPECIES, id) ? OLD_SPECIES[id] : id;
+    return R.trovaSpecie(id) ? id : null;
   }
 
   let scan = null; // { stream, timer } while the scanner is open
@@ -497,7 +604,6 @@
   }
 
   async function openScanner() {
-    el.menu.close();
     el.scanner.classList.remove('has-error');
     el.scanMsg.textContent = 'Inquadra il QR del vaso';
     el.scanner.showModal();
@@ -542,11 +648,10 @@
     }
     if (scan !== session) return;
 
-    const id = codes.map(plantIdFromQr).find(Boolean);
+    const id = codes.map(specieFromQr).find(Boolean);
     if (id) {
-      preview = null;
       el.scanner.close();
-      selectPlant(id);
+      apriSpecie(id);
       return;
     }
     if (codes.length) el.scanMsg.textContent = 'Questo QR non è di Linfario. Inquadra quello del vaso.';
@@ -587,13 +692,80 @@
     });
   }
 
+  /* ---------- Test panel (localhost only) ---------- */
+
+  function buildTestPanel() {
+    const scelta = h('select', { id: 'prova-specie' }, ...SPECIE.map((s) => h('option', { value: s.id }, s.nome)));
+    const esito = h('ol', { class: 'prova-esito' });
+    const btn = (text, onclick) => h('button', { type: 'button', class: 'btn btn-secondary', onclick }, text);
+    const stati = h('div', { class: 'segmented' });
+    for (const [stato, nome] of [['', 'Reale'], ...Object.entries(STATI)]) {
+      stati.append(
+        h('button', { type: 'button', class: 'loc-btn', onclick: () => {
+          if (!vaso) {
+            showToast('Apri prima la scheda di un vaso.');
+            return;
+          }
+          preview = stato || null;
+          render();
+        } }, nome)
+      );
+    }
+    const panel = h(
+      'details',
+      { class: 'prova', id: 'prova' },
+      h('summary', {}, 'Prove · solo su localhost'),
+      h('label', { for: 'prova-specie' }, 'Specie'),
+      scelta,
+      btn('Simula il QR della specie', () => apriSpecie(scelta.value)),
+      btn('Estrai un vaso', () => estraiERivela(scelta.value)),
+      btn('Estrai fino a completare la specie, più uno', () => {
+        esito.replaceChildren();
+        let nuova = true;
+        while (nuova) {
+          const e = R.estrai(scelta.value);
+          nuova = e.nuova;
+          esito.append(
+            h('li', {}, `${e.carattere.titolo} · ${RARITA[e.carattere.rarita]} · ${nuova ? 'nuova scoperta' : 'collezione completa, nuovo vaso'}`)
+          );
+        }
+        render();
+      }),
+      esito,
+      h('span', { class: 'note' }, 'Stato del vaso aperto (non cambia i dati)'),
+      stati,
+      btn('Azzera il registro locale', () =>
+        askConfirm('Azzerare tutti i vasi e l’Erbario salvati in questo browser? Non si può annullare.', 'Azzera', () => {
+          R.azzera();
+          esito.replaceChildren();
+          go('#/');
+          render();
+          showToast('Registro azzerato.');
+        })
+      )
+    );
+    document.querySelector('.app-footer').before(panel);
+  }
+
   /* ---------- Events ---------- */
 
   el.waterBtn.addEventListener('click', water);
+  el.undoBtn.addEventListener('click', undoWater);
   el.editBtn.addEventListener('click', openEdit);
   el.editForm.addEventListener('submit', saveEdit);
-  el.locIndoor.addEventListener('click', () => setOutdoor(false));
-  el.locOutdoor.addEventListener('click', () => setOutdoor(true));
+  el.removeBtn.addEventListener('click', () => {
+    el.edit.close();
+    removeVaso();
+  });
+  el.locIndoor.addEventListener('click', () => setPosto('casa'));
+  el.locOutdoor.addEventListener('click', () => setPosto('fuori'));
+  el.aggiungiBtn.addEventListener('click', () => estraiERivela(specie.id));
+  el.filtri.addEventListener('click', (event) => {
+    const btn = event.target.closest('button');
+    if (!btn) return;
+    filtro = btn.dataset.filtro;
+    render();
+  });
   el.tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => setTab(i));
     tab.addEventListener('keydown', (event) => {
@@ -604,44 +776,47 @@
     });
   });
 
-  el.menuBtn.addEventListener('click', () => el.menu.showModal());
   for (const btn of document.querySelectorAll('[data-close]')) {
     btn.addEventListener('click', () => btn.closest('dialog').close());
   }
-  // A click on the dimmed area around the plant picker closes it
-  el.menu.addEventListener('click', (event) => {
-    if (event.target !== el.menu) return;
-    const box = el.menu.getBoundingClientRect();
-    const inside =
-      event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-    if (!inside) el.menu.close();
+  el.revealForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    el.reveal.close();
   });
-  el.previewBtns.addEventListener('click', (event) => {
-    const btn = event.target.closest('button');
-    if (!btn) return;
-    preview = btn.dataset.preview || null;
-    render();
-  });
+  el.reveal.addEventListener('close', closeReveal);
 
   el.scanBtn.addEventListener('click', openScanner);
+  el.vuotoScan.addEventListener('click', openScanner);
   el.scanner.addEventListener('close', stopScan);
 
+  window.addEventListener('hashchange', openRoute);
+  // Another tab changed the register
+  window.addEventListener('storage', (event) => {
+    if (event.key !== R.STORAGE_KEY) return;
+    R.ricarica();
+    render();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (el.scanner.open) el.scanner.close();
-    } else if (renderedDay !== dayKey()) {
+    } else if (renderedDay !== R.dayKey()) {
       render();
     }
   });
   window.setInterval(() => {
-    if (renderedDay !== dayKey()) render();
+    if (renderedDay !== R.dayKey()) render();
   }, 60000);
 
   /* ---------- Start ---------- */
 
-  buildMenu();
-  const linked = plantIdFromQr(new URLSearchParams(window.location.search).get('p'));
-  // Drop ?p= so a reload keeps the plant chosen later from the menu
-  if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
-  selectPlant(linked || plant.id);
+  if (LOCALE) buildTestPanel();
+  const query = new URLSearchParams(window.location.search);
+  const linked = specieFromQr(query.get('p'));
+  // Drop ?p= so that a reload does not count as a new scan
+  if (window.location.search) {
+    window.history.replaceState(null, '', window.location.pathname + (query.has('p') ? '#/' : window.location.hash));
+  }
+  openRoute();
+  if (linked) apriSpecie(linked);
+  checkSaved();
 })();

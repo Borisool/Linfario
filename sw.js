@@ -1,11 +1,12 @@
-const CACHE_NAME = 'linfario-v20';
+const CACHE_NAME = 'linfario-v21';
 
 const PRECACHE_ASSETS = [
   './',
   './index.html',
   './styles.css',
-  './plants.js',
+  './dati.js',
   './guides.js',
+  './registro.js',
   './app.js',
   './vendor/jsQR.js',
   './manifest.webmanifest',

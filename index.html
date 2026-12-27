@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Linfario</title>
-  <meta name="description" content="Le tue piante ti dicono quando hanno sete, ognuna col suo carattere. Nessun login, nessun server: tutto resta sul tuo dispositivo.">
+  <meta name="description" content="Scansiona il QR del vaso e scopri quale carattere ti è capitato. Nessun login: tutto resta sul tuo dispositivo.">
   <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121814" media="(prefers-color-scheme: dark)">
   <meta name="mobile-web-app-capable" content="yes">
@@ -23,42 +23,85 @@
 <body data-state="ok">
   <div class="app-shell">
     <header class="app-header">
-      <div class="brand">
+      <a class="brand" href="#/" aria-label="Linfario, le tue piante">
         <img class="brand-mark" src="./icons/icon.svg" width="36" height="36" alt="">
         <span class="brand-title">Linfario</span>
-      </div>
-      <button type="button" id="menu-btn" class="install-chip" aria-haspopup="dialog">
+      </a>
+      <button type="button" id="scan-btn" class="install-chip" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
-          <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+          <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 12h8"/>
         </svg>
-        <span>Piante</span>
+        <span>Scansiona</span>
       </button>
     </header>
 
-    <!-- Shown only when "Fuori" -->
-    <div class="cold-banner" id="cold-banner" role="note" hidden>
-      <span aria-hidden="true">🌡️</span>
-      <span id="cold-text"></span>
-    </div>
+    <!-- Home: own pots and herbarium -->
+    <main class="main-content" id="view-home" hidden>
+      <nav class="tab-bar" aria-label="Le tue piante">
+        <a id="tab-vasi" class="tab-btn" href="#/">Piante</a>
+        <a id="tab-erbario" class="tab-btn" href="#/erbario">Erbario</a>
+      </nav>
 
-    <nav class="tab-bar" role="tablist" aria-label="Sezioni app">
-      <button type="button" id="tab-btn-plant" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-plant">Oggi</button>
-      <button type="button" id="tab-btn-guide" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-guide" tabindex="-1">Scheda Pianta</button>
-    </nav>
+      <section id="panel-vasi" class="tab-panel" aria-label="I tuoi vasi">
+        <div class="segmented filtri" id="filtri" role="group" aria-label="Filtra per posizione">
+          <button type="button" class="loc-btn" data-filtro="">Tutte</button>
+          <button type="button" class="loc-btn" data-filtro="casa">In casa</button>
+          <button type="button" class="loc-btn" data-filtro="fuori">Fuori</button>
+        </div>
+        <div class="vasi" id="vasi"></div>
+        <div class="vuoto" id="vuoto">
+          <p id="vuoto-testo"></p>
+          <button type="button" class="btn btn-primary" id="vuoto-scan">Scansiona il QR del vaso</button>
+        </div>
+        <button type="button" class="btn-link" id="install-btn" hidden>Installa sul dispositivo</button>
+      </section>
 
-    <div class="location-bar" role="group" aria-label="Posizione della pianta">
-      <button type="button" id="loc-btn-indoor" class="loc-btn" aria-pressed="true">
-        <span aria-hidden="true">🏠</span><span>In casa</span>
-      </button>
-      <button type="button" id="loc-btn-outdoor" class="loc-btn" aria-pressed="false">
-        <span aria-hidden="true">🌿</span><span>Fuori (balcone/giardino)</span>
-      </button>
-    </div>
+      <section id="panel-erbario" class="tab-panel" aria-label="Erbario" hidden>
+        <div class="erbario-testa">
+          <span>Caratteri scoperti</span>
+          <strong id="erbario-totale"></strong>
+          <span class="mini-track"><span class="mini-fill" id="erbario-barra"></span></span>
+        </div>
+        <div id="erbario" class="erbario"></div>
+      </section>
+    </main>
 
-    <main class="main-content">
+    <!-- All the pots of one species: what a QR code opens -->
+    <main class="main-content" id="view-specie" hidden>
+      <a class="indietro" href="#/">‹ Le tue piante</a>
+      <div class="specie-testa">
+        <h1 class="plant-name" id="specie-nome"></h1>
+        <p class="note" id="specie-progresso"></p>
+      </div>
+      <div class="vasi" id="specie-vasi"></div>
+      <button type="button" class="btn btn-primary" id="aggiungi-btn">+ Aggiungi un altro esemplare</button>
+    </main>
+
+    <!-- One pot -->
+    <main class="main-content" id="view-vaso" hidden>
+      <a class="indietro" href="#/">‹ Le tue piante</a>
+      <!-- Shown only when "Fuori" -->
+      <div class="cold-banner" id="cold-banner" role="note" hidden>
+        <span aria-hidden="true">🌡️</span>
+        <span id="cold-text"></span>
+      </div>
+
+      <nav class="tab-bar" role="tablist" aria-label="Sezioni della scheda">
+        <button type="button" id="tab-btn-plant" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-plant">Oggi</button>
+        <button type="button" id="tab-btn-guide" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-guide" tabindex="-1">Scheda Pianta</button>
+      </nav>
+
+      <div class="location-bar" role="group" aria-label="Posizione della pianta">
+        <button type="button" id="loc-btn-indoor" class="loc-btn" aria-pressed="true">
+          <span aria-hidden="true">🏠</span><span>In casa</span>
+        </button>
+        <button type="button" id="loc-btn-outdoor" class="loc-btn" aria-pressed="false">
+          <span aria-hidden="true">🌿</span><span>Fuori (balcone/giardino)</span>
+        </button>
+      </div>
+
       <div id="panel-plant" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-plant">
-        <section class="plant-card" aria-label="Pianta">
+        <section class="plant-card" id="plant-card" aria-label="Pianta">
           <div class="status-row">
             <span class="status-badge" role="status">
               <span class="status-dot" aria-hidden="true"></span>
@@ -69,6 +112,7 @@
           <div class="plant-identity">
             <h1 class="plant-name" id="plant-name"></h1>
             <p class="plant-character" id="plant-character"></p>
+            <span id="plant-rarita"></span>
 
             <div class="meta-chips" aria-label="Caratteristiche della pianta">
               <span class="meta-chip">
@@ -118,7 +162,7 @@
               <span class="water-tick tick-75" aria-hidden="true"></span>
             </div>
 
-            <p class="last-watered" id="last-watered"></p>
+            <p class="last-watered"><span id="last-watered"></span> <button type="button" class="btn-link annulla" id="undo-btn" hidden>Annulla</button></p>
           </div>
 
           <blockquote class="phrase-card">
@@ -141,6 +185,17 @@
             <span>Modifica</span>
           </button>
         </div>
+
+        <section class="info-box">
+          <h2>📍 Dove sta meglio</h2>
+          <p id="ambiente"></p>
+        </section>
+        <section class="info-box">
+          <h2>💡 Lo sapevi?</h2>
+          <p><strong id="peculiarita-titolo"></strong></p>
+          <p id="peculiarita-testo"></p>
+        </section>
+        <a class="btn-link" id="specie-link"></a>
       </div>
 
       <section id="panel-guide" class="tab-panel guide-panel" role="tabpanel" aria-labelledby="tab-btn-guide" hidden>
@@ -196,73 +251,80 @@
     </details>
   </template>
 
-  <!-- Plant picker, QR scan and state preview -->
-  <dialog class="sheet" id="menu" aria-labelledby="menu-title">
-    <div class="sheet-handle" aria-hidden="true"></div>
-    <div class="modal-header">
-      <h2 id="menu-title">Le tue piante</h2>
-      <button type="button" class="icon-close" data-close aria-label="Chiudi">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-      </button>
-    </div>
-    <button type="button" class="btn btn-primary" id="scan-btn">Scansiona il QR del vaso</button>
-    <div class="plant-list" id="plant-list"></div>
-    <fieldset class="preview">
-      <legend>Prova uno stato</legend>
-      <div class="segmented" id="preview-btns">
-        <button type="button" class="loc-btn" data-preview="">Reale</button>
-        <button type="button" class="loc-btn" data-preview="ok">Ok</button>
-        <button type="button" class="loc-btn" data-preview="presto">Presto</button>
-        <button type="button" class="loc-btn" data-preview="sete">Sete</button>
-      </div>
-      <p class="note">La prova cambia solo quello che vedi, non le date salvate.</p>
-    </fieldset>
-    <button type="button" class="btn-link" id="install-btn" hidden>Installa sul dispositivo</button>
-  </dialog>
-
-  <!-- Edit: nickname and own phrases -->
+  <!-- Edit one pot -->
   <dialog class="sheet" id="edit-modal" aria-labelledby="edit-title">
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="modal-header">
-      <h2 id="edit-title">Modifica pianta</h2>
+      <h2 id="edit-title">Modifica vaso</h2>
       <button type="button" class="icon-close" data-close aria-label="Chiudi">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
       </button>
     </div>
-    <div class="fixed-specs">
-      <span class="fixed-specs-title">Parametri fissi</span>
-      <div class="fixed-specs-list">
-        <span class="fixed-pill">Specie: <strong id="fixed-species"></strong></span>
-        <span class="fixed-pill">Carattere: <strong id="fixed-character"></strong></span>
-        <span class="fixed-pill">Acqua: <strong id="fixed-water"></strong></span>
-      </div>
-    </div>
     <form id="edit-form" class="edit-form">
       <div class="field">
-        <label for="edit-name">Nome</label>
-        <input type="text" id="edit-name" maxlength="40" autocomplete="off">
+        <label for="edit-name">Etichetta o posizione</label>
+        <input type="text" id="edit-name" maxlength="40" autocomplete="off" placeholder="Es. Mensola">
       </div>
-      <fieldset class="phrases-group">
-        <legend>Le tue frasi</legend>
-        <span class="label-hint">Se lasci vuoto, parla il personaggio e la frase cambia a ogni apertura. Se ne scrivi una tua, resta fissa.</span>
+      <details class="phrases-group">
+        <summary>Frasi tue (facoltative)</summary>
+        <span class="label-hint">Se lasci vuoto, parla il carattere. Se ne scrivi una tua, resta fissa.</span>
         <div class="field">
           <label for="edit-phrase-ok" class="state-label"><span class="mini-dot dot-ok" aria-hidden="true"></span>Ok</label>
-          <textarea id="edit-phrase-ok" rows="2" maxlength="160" placeholder="Frasi del personaggio"></textarea>
+          <textarea id="edit-phrase-ok" rows="2" maxlength="160" placeholder="Frasi del carattere"></textarea>
         </div>
         <div class="field">
-          <label for="edit-phrase-presto" class="state-label"><span class="mini-dot dot-presto" aria-hidden="true"></span>Presto</label>
-          <textarea id="edit-phrase-presto" rows="2" maxlength="160" placeholder="Frasi del personaggio"></textarea>
+          <label for="edit-phrase-incalo" class="state-label"><span class="mini-dot dot-presto" aria-hidden="true"></span>In calo</label>
+          <textarea id="edit-phrase-incalo" rows="2" maxlength="160" placeholder="Frasi del carattere"></textarea>
         </div>
         <div class="field">
-          <label for="edit-phrase-sete" class="state-label"><span class="mini-dot dot-sete" aria-hidden="true"></span>Sete</label>
-          <textarea id="edit-phrase-sete" rows="2" maxlength="160" placeholder="Frasi del personaggio"></textarea>
+          <label for="edit-phrase-asecco" class="state-label"><span class="mini-dot dot-sete" aria-hidden="true"></span>A secco</label>
+          <textarea id="edit-phrase-asecco" rows="2" maxlength="160" placeholder="Frasi del carattere"></textarea>
         </div>
-      </fieldset>
+      </details>
       <div class="modal-actions">
         <button type="submit" class="btn btn-primary">Salva</button>
-        <button type="button" class="btn btn-secondary" data-close>Annulla</button>
+        <button type="button" class="btn-link pericolo" id="remove-btn">Rimuovi questo vaso</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Yes / no question -->
+  <dialog class="sheet" id="confirm" aria-labelledby="confirm-text">
+    <form method="dialog" class="edit-form">
+      <p id="confirm-text" class="confirm-text"></p>
+      <button value="si" class="btn btn-primary" id="confirm-btn"></button>
+      <button value="no" class="btn btn-secondary" autofocus>Annulla</button>
+    </form>
+  </dialog>
+
+  <!-- A discovered character, from the herbarium -->
+  <dialog class="sheet" id="carta" aria-labelledby="carta-titolo">
+    <div class="modal-header">
+      <span></span>
+      <button type="button" class="icon-close" data-close aria-label="Chiudi">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div id="carta-corpo"></div>
+  </dialog>
+
+  <!-- Blind box reveal -->
+  <dialog class="reveal" id="reveal" aria-labelledby="reveal-titolo">
+    <div class="scatola" aria-hidden="true">?</div>
+    <div class="reveal-carta" id="reveal-carta">
+      <p class="reveal-esito" id="reveal-esito"></p>
+      <p class="reveal-specie" id="reveal-specie"></p>
+      <h2 class="guide-title" id="reveal-titolo"></h2>
+      <span id="reveal-rarita"></span>
+      <p class="carta-frase" id="reveal-frase"></p>
+      <form id="reveal-form" class="edit-form">
+        <div class="field">
+          <label for="reveal-etichetta">Dove la metti? (facoltativo)</label>
+          <input type="text" id="reveal-etichetta" maxlength="40" autocomplete="off" placeholder="Es. Mensola">
+        </div>
+        <button type="submit" class="btn btn-primary" autofocus>Apri la scheda</button>
+      </form>
+    </div>
   </dialog>
 
   <!-- QR scanner -->
@@ -273,8 +335,9 @@
     <button type="button" class="btn btn-primary" data-close>Chiudi</button>
   </dialog>
 
-  <script src="./plants.js" defer></script>
+  <script src="./dati.js" defer></script>
   <script src="./guides.js" defer></script>
+  <script src="./registro.js" defer></script>
   <script src="./app.js" defer></script>
 </body>
 </html>
