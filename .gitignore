@@ -1,0 +1,29 @@
+# Segreti e configurazioni locali
+.env
+.env.*
+*.pem
+*.key
+
+# File di Claude
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.mcp.json
+
+# Editor e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# File temporanei
+*.log
+*.tmp
+*.bak
+*_tmp.*
+node_modules/
+
+# Materiali che il sito non usa: restano solo sul PC
+avatar/
+qr-stampa/

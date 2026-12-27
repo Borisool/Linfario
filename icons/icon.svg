@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Linfario">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2f7053"/>
+      <stop offset="100%" stop-color="#193d2d"/>
+    </linearGradient>
+    <linearGradient id="leafMain" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#52b788"/>
+      <stop offset="100%" stop-color="#b7e4c7"/>
+    </linearGradient>
+    <linearGradient id="leafDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#74c69d"/>
+      <stop offset="100%" stop-color="#40916c"/>
+    </linearGradient>
+    <linearGradient id="drop" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#fffdf8"/>
+      <stop offset="100%" stop-color="#d8f3dc"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Subtle concentric halo -->
+  <circle cx="256" cy="256" r="176" fill="#ffffff" fill-opacity="0.06"/>
+  <!-- Boomerang leaf arc -->
+  <path d="M126 322 C110 218, 178 130, 294 128 C346 128, 384 146, 396 164 C324 166, 250 198, 212 268 C192 305, 190 344, 194 378 C156 376, 134 358, 126 322 Z" fill="url(#leafMain)"/>
+  <!-- Secondary curved leaf -->
+  <path d="M214 374 C274 376, 344 338, 376 266 C392 230, 396 196, 396 164 C336 202, 286 242, 250 302 C234 328, 222 352, 214 374 Z" fill="url(#leafDark)" fill-opacity="0.88"/>
+  <!-- Returning water droplet -->
+  <path d="M286 246 C286 246, 326 296, 326 324 C326 347, 308 365, 286 365 C264 365, 246 347, 246 324 C246 296, 286 246, 286 246 Z" fill="url(#drop)"/>
+  <circle cx="276" cy="316" r="8" fill="#ffffff" fill-opacity="0.8"/>
+</svg>
