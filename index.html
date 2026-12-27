@@ -21,7 +21,64 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body data-state="ok">
-  <div class="app-shell">
+  <!-- Ordinary browser tab: install first. Nothing is drawn or stored behind it -->
+  <main class="blocco" id="blocco" hidden>
+    <img src="./icons/icon.svg" width="72" height="72" alt="">
+    <h1 id="blocco-titolo"></h1>
+    <p id="blocco-testo"></p>
+
+    <section class="blocco-card" data-per="inapp" hidden>
+      <h2>Apri questo link in Safari (iPhone) o Chrome (Android)</h2>
+      <p>Da qui Linfario non si può installare.</p>
+      <p class="blocco-link" id="blocco-link"></p>
+      <button type="button" class="btn btn-primary" id="blocco-copia">Copia il link</button>
+      <p class="note">Poi incollalo nella barra degli indirizzi di Safari o Chrome.</p>
+    </section>
+
+    <section class="blocco-card" data-per="ios" hidden>
+      <ol class="passi">
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>
+          <span>Tocca <strong>Condividi</strong><small>Se non lo vedi, tocca prima ⋯</small></span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>
+          <span><strong>Aggiungi alla schermata Home</strong><small>Se compare «Apri come app web», lascialo attivo</small></span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 12h8"/></svg>
+          <span>Apri l’icona <strong>Linfario</strong> e usa <strong>Scansiona QR</strong></span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="blocco-card" data-per="android" hidden>
+      <button type="button" class="btn btn-primary" id="blocco-installa" hidden>Installa Linfario</button>
+      <ol class="passi" id="blocco-menu">
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="4"/></svg>
+          <span>Apri il menu <strong>⋮</strong> del browser</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>
+          <span>Tocca <strong>Aggiungi a schermata Home</strong> o <strong>Installa app</strong></span>
+        </li>
+      </ol>
+      <p class="blocco-poi" id="blocco-poi" role="status"></p>
+    </section>
+
+    <section class="blocco-card" data-per="altro" hidden>
+      <h2>Linfario vive sul telefono</h2>
+      <p>Inquadra la targhetta del vaso con la fotocamera del telefono, oppure apri lì questo indirizzo:</p>
+      <p class="blocco-link">linfario.it</p>
+    </section>
+
+    <p class="note" id="blocco-gia">Hai già l’icona Linfario? Aprila e tocca «Scansiona QR».</p>
+    <p class="note" id="blocco-dati" hidden></p>
+    <button type="button" class="btn-link" id="blocco-continua">Continua comunque nel browser</button>
+  </main>
+
+  <div class="app-shell" id="app-shell" hidden>
     <header class="app-header">
       <a class="brand" href="#/" aria-label="Linfario, le tue piante">
         <img class="brand-mark" src="./icons/icon.svg" width="36" height="36" alt="">
@@ -31,7 +88,7 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 12h8"/>
         </svg>
-        <span>Scansiona</span>
+        <span>Scansiona QR</span>
       </button>
     </header>
 

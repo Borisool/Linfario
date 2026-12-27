@@ -1,4 +1,4 @@
-const CACHE_NAME = 'linfario-v21';
+const CACHE_NAME = 'linfario-v22';
 
 const PRECACHE_ASSETS = [
   './',

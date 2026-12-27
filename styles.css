@@ -1601,6 +1601,128 @@ details.phrases-group:not([open]) {
   outline-offset: 2px;
 }
 
+/* Install gate */
+.app-shell[hidden],
+.blocco[hidden],
+.blocco [hidden],
+.prova [hidden] {
+  display: none;
+}
+
+.blocco {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 440px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.blocco h1 {
+  margin: 4px 0 0;
+  font-size: 1.65rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.blocco p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.blocco > p:not(.note) {
+  color: var(--text-muted);
+}
+
+.blocco-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  margin: 6px 0;
+  padding: 20px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.blocco-card h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  line-height: 1.3;
+}
+
+.blocco-link {
+  padding: 11px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
+
+.passi {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  counter-reset: passo;
+}
+
+.passi li {
+  display: grid;
+  grid-template-columns: auto 44px 1fr;
+  align-items: center;
+  gap: 12px;
+  line-height: 1.35;
+  counter-increment: passo;
+}
+
+.passi li::before {
+  content: counter(passo) ".";
+  color: var(--brand);
+  font-weight: 850;
+}
+
+.passi svg {
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 13px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.passi small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.blocco .prova {
+  width: 100%;
+  text-align: left;
+}
+
 /* Test panel (localhost only) */
 .prova {
   padding: 12px 14px;
@@ -1614,7 +1736,8 @@ details.phrases-group:not([open]) {
   font-weight: 750;
 }
 
-.prova > :not(summary) {
+.prova > :not(summary),
+#prova-app > * {
   margin-top: 9px;
 }
 

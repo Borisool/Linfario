@@ -12,10 +12,24 @@
   const SFONDI = { inCalo: '#5c4618', aSecco: '#5c2418', troppa: '#1d3f5c' };
   // The test panel exists only on the developer's computer, never on linfario.it
   const LOCALE = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  const CONTINUA_KEY = 'linfario.continua'; // sessionStorage: the user chose to stay in the browser
+  const PROVA_KEY = 'linfario.prova'; // sessionStorage: device simulated from the test panel
 
   const $ = (id) => document.getElementById(id);
   const el = {
     body: document.body,
+    shell: $('app-shell'),
+    blocco: $('blocco'),
+    bloccoTitolo: $('blocco-titolo'),
+    bloccoTesto: $('blocco-testo'),
+    bloccoLink: $('blocco-link'),
+    bloccoCopia: $('blocco-copia'),
+    bloccoInstalla: $('blocco-installa'),
+    bloccoMenu: $('blocco-menu'),
+    bloccoPoi: $('blocco-poi'),
+    bloccoGia: $('blocco-gia'),
+    bloccoDati: $('blocco-dati'),
+    bloccoContinua: $('blocco-continua'),
     views: { home: $('view-home'), specie: $('view-specie'), vaso: $('view-vaso') },
     homeTabs: [$('tab-vasi'), $('tab-erbario')],
     homePanels: [$('panel-vasi'), $('panel-erbario')],
@@ -526,17 +540,12 @@
 
   /* ---------- QR ---------- */
 
-  // Accepts https://linfario.it/?p=basilico, the id alone, and the older
+  // Accepts https://linfario.it/?p=basilico, ?p=basilico, the id alone, and the older
   // "ficus:saggio" and "linfario:ficus:saggio", which now open the species
   function specieFromQr(rawText) {
     let id = String(rawText || '').trim();
-    if (/^https?:\/\//i.test(id)) {
-      try {
-        id = new URL(id).searchParams.get('p') || '';
-      } catch {
-        return null;
-      }
-    }
+    const query = id.indexOf('?');
+    if (query >= 0) id = new URLSearchParams(id.slice(query + 1).split('#')[0]).get('p') || '';
     id = id.toLowerCase().replace(/^linfario:/, '').split(':')[0];
     id = Object.hasOwn(OLD_SPECIES, id) ? OLD_SPECIES[id] : id;
     return R.trovaSpecie(id) ? id : null;
@@ -558,23 +567,32 @@
     });
   }
 
-  // Returns a function that reads the texts of the QR codes in the current video frame
-  async function createReader() {
-    if ('BarcodeDetector' in window) {
-      try {
-        const formats = await window.BarcodeDetector.getSupportedFormats();
-        if (formats.includes('qr_code')) {
-          const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-          return async (video) => (await detector.detect(video)).map((code) => code.rawValue);
-        }
-      } catch {
-        // fall through to jsQR
-      }
+  async function createDetector() {
+    if (!('BarcodeDetector' in window)) return null;
+    try {
+      const formats = await window.BarcodeDetector.getSupportedFormats();
+      return formats.includes('qr_code') ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+    } catch {
+      return null;
     }
-    await loadJsQr();
+  }
+
+  // Returns a function that reads the texts of the QR codes in the current video frame.
+  // The browser's own reader when it works, otherwise jsQR (always on iPhone)
+  async function createReader() {
+    let detector = await createDetector();
+    if (!detector) await loadJsQr();
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     return async (video) => {
+      if (detector) {
+        try {
+          return (await detector.detect(video)).map((code) => code.rawValue);
+        } catch {
+          await loadJsQr();
+          detector = null;
+        }
+      }
       const ratio = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
       canvas.width = Math.round(video.videoWidth * ratio);
       canvas.height = Math.round(video.videoHeight * ratio);
@@ -677,12 +695,25 @@
     event.preventDefault();
     installPrompt = event;
     el.installBtn.hidden = false;
+    renderInstalla();
   });
-  el.installBtn.addEventListener('click', () => {
-    el.installBtn.hidden = true;
-    if (installPrompt) installPrompt.prompt();
+  window.addEventListener('appinstalled', () => renderInstalla(true));
+
+  // The browser lets each prompt be used only once
+  async function installa() {
+    const prompt = installPrompt;
     installPrompt = null;
-  });
+    el.installBtn.hidden = true;
+    if (!prompt) {
+      showToast('Simulazione: sul telefono qui si apre l’installazione.');
+      return;
+    }
+    prompt.prompt();
+    const { outcome } = await prompt.userChoice;
+    renderInstalla(outcome === 'accepted');
+  }
+  el.installBtn.addEventListener('click', installa);
+  el.bloccoInstalla.addEventListener('click', installa);
 
   if ('serviceWorker' in navigator && window.isSecureContext) {
     window.addEventListener('load', () => {
@@ -690,6 +721,88 @@
         // The app still works online without it
       });
     });
+  }
+
+  /* ---------- Install gate ---------- */
+
+  // In an ordinary browser tab nothing is drawn or stored: the plants must be
+  // born inside the installed app, which on iPhone has its own separate storage
+
+  // sessionStorage lasts as long as the tab, and can be forbidden by the browser
+  function sessione(key, value) {
+    try {
+      if (value === undefined) return window.sessionStorage.getItem(key);
+      if (value) window.sessionStorage.setItem(key, value);
+      else window.sessionStorage.removeItem(key);
+    } catch {
+      // the choice is simply asked again
+    }
+    return null;
+  }
+
+  // The manifest falls back to minimal-ui where standalone is not supported
+  const APP_INSTALLATA = window.matchMedia('(display-mode: standalone), (display-mode: minimal-ui)');
+
+  // 'app' | 'inapp' | 'ios' | 'android' | 'altro'
+  function ambiente() {
+    const prova = LOCALE && sessione(PROVA_KEY);
+    if (prova) return prova === 'android-menu' ? 'android' : prova;
+    if (APP_INSTALLATA.matches || window.navigator.standalone === true) return 'app';
+    const ua = navigator.userAgent;
+    // iPadOS introduces itself as a Mac
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const inapp =
+      /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|TikTok|musical_ly|Bytedance|Snapchat|Pinterest|LinkedInApp|Twitter|MicroMessenger|Telegram|GSA\//.test(ua) ||
+      /; wv\)/.test(ua) || // Android WebView
+      (ios && !/Safari\//.test(ua)); // iPhone web view
+    if (inapp) return 'inapp';
+    if (ios) return 'ios';
+    return /Android/.test(ua) ? 'android' : 'altro';
+  }
+
+  function mostraBlocco(tipo, specieId) {
+    const s = specieId && R.trovaSpecie(specieId);
+    if (s) {
+      const femminile = /^un[a’]$/.test(s.articolo);
+      el.bloccoTitolo.textContent = `Hai trovato ${s.articolo}${s.articolo.endsWith('’') ? '' : ' '}${s.nome}!`;
+      el.bloccoTesto.textContent = `Per non perder${femminile ? 'la' : 'lo'} e sbloccare il suo carattere unico, aggiungi Linfario alla schermata Home.`;
+    } else {
+      el.bloccoTitolo.textContent = 'Aggiungi Linfario alla Home';
+      el.bloccoTesto.textContent = 'Così salvi le tue piante e la tua collezione.';
+    }
+    for (const card of el.blocco.querySelectorAll('[data-per]')) card.hidden = card.dataset.per !== tipo;
+    el.bloccoGia.hidden = tipo === 'altro';
+    // Rebuilt without the tracking codes that social apps append
+    el.bloccoLink.textContent = window.location.origin + window.location.pathname + (s ? `?p=${s.id}` : '');
+    const n = R.giaSalvati();
+    el.bloccoDati.hidden = !n;
+    el.bloccoDati.textContent = `In questo browser hai già ${n === 1 ? '1 pianta salvata: la ritrovi' : `${n} piante salvate: le ritrovi`} con «Continua comunque».`;
+    renderInstalla();
+    el.blocco.hidden = false;
+    syncBrowserBar();
+  }
+
+  // Android: the install button when the browser offers it, otherwise the menu steps
+  function renderInstalla(fatto = false) {
+    const pronto = Boolean(installPrompt) || (LOCALE && sessione(PROVA_KEY) === 'android');
+    el.bloccoInstalla.hidden = fatto || !pronto;
+    el.bloccoMenu.hidden = fatto || pronto;
+    el.bloccoPoi.textContent = fatto
+      ? 'Fatto! Tra poco trovi l’icona Linfario sul telefono: aprila e inquadra la targhetta con «Scansiona QR».'
+      : 'Poi apri l’icona Linfario e inquadra la targhetta con «Scansiona QR».';
+  }
+
+  async function copiaLink() {
+    const link = el.bloccoLink.textContent;
+    let copiato = true;
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch {
+      // Older web views: copy from the selected text
+      window.getSelection().selectAllChildren(el.bloccoLink);
+      copiato = document.execCommand('copy');
+    }
+    showToast(copiato ? 'Link copiato.' : 'Tieni premuto sul link per copiarlo.');
   }
 
   /* ---------- Test panel (localhost only) ---------- */
@@ -711,13 +824,40 @@
         } }, nome)
       );
     }
+    const dispositivo = h(
+      'select',
+      { id: 'prova-dispositivo' },
+      ...Object.entries({
+        '': 'Questo dispositivo (reale)',
+        app: 'Modalità App (standalone)',
+        ios: 'iPhone Safari',
+        android: 'Android Chrome',
+        'android-menu': 'Android senza pulsante Installa',
+        inapp: 'Browser in-app',
+      }).map(([value, nome]) => h('option', { value }, nome))
+    );
+    dispositivo.value = sessione(PROVA_KEY) || '';
+    dispositivo.addEventListener('change', () => {
+      sessione(PROVA_KEY, dispositivo.value);
+      sessione(CONTINUA_KEY, '');
+      window.location.reload();
+    });
+    const memoria = h('span', { class: 'note', id: 'prova-memoria' });
     const panel = h(
       'details',
       { class: 'prova', id: 'prova' },
       h('summary', {}, 'Prove · solo su localhost'),
+      h('label', { for: 'prova-dispositivo' }, 'Simula'),
+      dispositivo,
       h('label', { for: 'prova-specie' }, 'Specie'),
       scelta,
-      btn('Simula il QR della specie', () => apriSpecie(scelta.value)),
+      // The real thing: a new page load with ?p=
+      btn('Simula il QR della specie', () => window.location.assign(`./?p=${scelta.value}`)),
+      memoria
+    );
+    const soloApp = h(
+      'div',
+      { id: 'prova-app' },
       btn('Estrai un vaso', () => estraiERivela(scelta.value)),
       btn('Estrai fino a completare la specie, più uno', () => {
         esito.replaceChildren();
@@ -744,7 +884,16 @@
         })
       )
     );
-    document.querySelector('.app-footer').before(panel);
+    panel.append(soloApp);
+    panel.open = Boolean(sessione(PROVA_KEY));
+    window.setInterval(() => {
+      const salvato = window.localStorage.getItem(R.STORAGE_KEY);
+      const { esemplari = [], erbario = {} } = JSON.parse(salvato) || {};
+      memoria.textContent = salvato
+        ? `localStorage: ${esemplari.length} vasi, ${Object.keys(erbario).length} caratteri nell’Erbario`
+        : 'localStorage: nessun registro';
+    }, 300);
+    return panel;
   }
 
   /* ---------- Events ---------- */
@@ -789,34 +938,76 @@
   el.vuotoScan.addEventListener('click', openScanner);
   el.scanner.addEventListener('close', stopScan);
 
-  window.addEventListener('hashchange', openRoute);
-  // Another tab changed the register
-  window.addEventListener('storage', (event) => {
-    if (event.key !== R.STORAGE_KEY) return;
-    R.ricarica();
-    render();
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      if (el.scanner.open) el.scanner.close();
-    } else if (renderedDay !== R.dayKey()) {
-      render();
-    }
-  });
-  window.setInterval(() => {
-    if (renderedDay !== R.dayKey()) render();
-  }, 60000);
+  el.bloccoCopia.addEventListener('click', copiaLink);
+  el.bloccoContinua.addEventListener('click', () =>
+    askConfirm(
+      'Su iPhone i dati nel browser sono separati dall’app e possono cancellarsi dopo alcuni giorni di inattività.',
+      'Continua nel browser',
+      () => {
+        sessione(CONTINUA_KEY, '1');
+        entra();
+      }
+    )
+  );
 
   /* ---------- Start ---------- */
 
-  if (LOCALE) buildTestPanel();
   const query = new URLSearchParams(window.location.search);
   const linked = specieFromQr(query.get('p'));
-  // Drop ?p= so that a reload does not count as a new scan
-  if (window.location.search) {
-    window.history.replaceState(null, '', window.location.pathname + (query.has('p') ? '#/' : window.location.hash));
+  const prove = LOCALE ? buildTestPanel() : null;
+  let entrata = false;
+
+  // From here on the register exists and can be written
+  function entra() {
+    if (entrata) return;
+    entrata = true;
+    el.blocco.hidden = true;
+    el.shell.hidden = false;
+    R.avvia();
+    if (prove) {
+      prove.querySelector('#prova-app').hidden = false;
+      document.querySelector('.app-footer').before(prove);
+    }
+    // Drop ?p= so that a reload does not count as a new scan
+    if (window.location.search) {
+      window.history.replaceState(null, '', window.location.pathname + (query.has('p') ? '#/' : window.location.hash));
+    }
+
+    window.addEventListener('hashchange', openRoute);
+    // Another tab changed the register
+    window.addEventListener('storage', (event) => {
+      if (event.key !== R.STORAGE_KEY) return;
+      R.ricarica();
+      render();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (el.scanner.open) el.scanner.close();
+      } else if (renderedDay !== R.dayKey()) {
+        render();
+      }
+    });
+    window.setInterval(() => {
+      if (renderedDay !== R.dayKey()) render();
+    }, 60000);
+
+    openRoute();
+    if (linked) apriSpecie(linked);
+    checkSaved();
   }
-  openRoute();
-  if (linked) apriSpecie(linked);
-  checkSaved();
+
+  const tipo = ambiente();
+  if (tipo === 'app' || sessione(CONTINUA_KEY)) {
+    entra();
+  } else {
+    if (prove) {
+      prove.querySelector('#prova-app').hidden = true;
+      el.blocco.append(prove);
+    }
+    mostraBlocco(tipo, linked);
+    // On a computer, installing turns this same tab into the app window
+    APP_INSTALLATA.addEventListener('change', (event) => {
+      if (event.matches) entra();
+    });
+  }
 })();

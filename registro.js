@@ -106,6 +106,7 @@ window.LINFARIO_REGISTRO = (() => {
 
   // False when the browser refuses to store (private mode, full storage)
   function save() {
+    if (!attivo) return false;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(registro));
       return true;
@@ -114,8 +115,16 @@ window.LINFARIO_REGISTRO = (() => {
     }
   }
 
-  let registro = load();
-  let salvataggioOk = save();
+  // Until avvia() nothing is written: an ordinary browser tab must leave no trace
+  let attivo = false;
+  let registro = { esemplari: [], erbario: {} };
+  let salvataggioOk = true;
+
+  function avvia() {
+    attivo = true;
+    registro = load();
+    salvataggioOk = save();
+  }
 
   // Another tab may have changed the register: always start from what is stored
   function ricarica() {
@@ -123,6 +132,7 @@ window.LINFARIO_REGISTRO = (() => {
   }
 
   function change(edit) {
+    if (!attivo) throw new Error('Registro non avviato');
     ricarica();
     const result = edit();
     salvataggioOk = save();
@@ -275,6 +285,8 @@ window.LINFARIO_REGISTRO = (() => {
 
   return {
     STORAGE_KEY,
+    avvia,
+    giaSalvati: () => load().esemplari.length, // read only, also before avvia()
     PESI,
     dayKey,
     trovaSpecie,

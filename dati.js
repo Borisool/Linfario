@@ -3,6 +3,7 @@
  *
  * SPECIE
  * - id: quello del QR (https://linfario.it/?p=<id>)
+ * - articolo: 'un' | 'uno' | 'una' | 'un’', per «Hai trovato una Calathea!»
  * - dove: 'casa' | 'fuori', la posizione tipica
  * - giorniAcqua: giorni tra un'innaffiatura e l'altra
  * La guida di cura di ogni specie sta in guides.js, con lo stesso id.
@@ -18,6 +19,7 @@ window.LINFARIO_SPECIE = [
   {
     id: 'calathea',
     nome: 'Calathea',
+    articolo: 'una',
     dove: 'casa',
     luce: 'Luce soffusa',
     giorniAcqua: 5,
@@ -30,6 +32,7 @@ window.LINFARIO_SPECIE = [
   {
     id: 'sansevieria',
     nome: 'Sansevieria',
+    articolo: 'una',
     dove: 'casa',
     luce: 'Luce media o bassa',
     giorniAcqua: 18,
@@ -42,6 +45,7 @@ window.LINFARIO_SPECIE = [
   {
     id: 'monstera',
     nome: 'Monstera deliciosa',
+    articolo: 'una',
     dove: 'casa',
     luce: 'Luce viva indiretta',
     giorniAcqua: 8,
@@ -54,6 +58,7 @@ window.LINFARIO_SPECIE = [
   {
     id: 'pothos',
     nome: 'Pothos',
+    articolo: 'un',
     dove: 'casa',
     luce: 'Luce filtrata',
     giorniAcqua: 8,
@@ -66,6 +71,7 @@ window.LINFARIO_SPECIE = [
   {
     id: 'basilico',
     nome: 'Basilico',
+    articolo: 'un',
     dove: 'fuori',
     luce: 'Sole diretto',
     giorniAcqua: 2,
@@ -78,6 +84,7 @@ window.LINFARIO_SPECIE = [
   {
     id: 'rosmarino',
     nome: 'Rosmarino',
+    articolo: 'un',
     dove: 'fuori',
     luce: 'Pieno sole',
     giorniAcqua: 6,
@@ -90,6 +97,7 @@ window.LINFARIO_SPECIE = [
   {
     id: 'lavanda',
     nome: 'Lavanda',
+    articolo: 'una',
     dove: 'fuori',
     luce: 'Pieno sole',
     giorniAcqua: 8,
@@ -102,6 +110,7 @@ window.LINFARIO_SPECIE = [
   {
     id: 'ficus',
     nome: 'Ficus',
+    articolo: 'un',
     dove: 'casa',
     luce: 'Luce diffusa',
     giorniAcqua: 7,
@@ -114,6 +123,7 @@ window.LINFARIO_SPECIE = [
   {
     id: 'spatifillo',
     nome: 'Spatifillo',
+    articolo: 'uno',
     dove: 'casa',
     luce: 'Mezz’ombra',
     giorniAcqua: 4,
@@ -126,6 +136,7 @@ window.LINFARIO_SPECIE = [
   {
     id: 'orchidea',
     nome: 'Orchidea',
+    articolo: 'un’',
     dove: 'casa',
     luce: 'Luce filtrata',
     giorniAcqua: 8,
@@ -138,6 +149,7 @@ window.LINFARIO_SPECIE = [
   {
     id: 'cactus',
     nome: 'Cactus',
+    articolo: 'un',
     dove: 'casa',
     luce: 'Pieno sole',
     giorniAcqua: 21,
@@ -150,6 +162,7 @@ window.LINFARIO_SPECIE = [
   {
     id: 'stella',
     nome: 'Stella di Natale',
+    articolo: 'una',
     dove: 'casa',
     luce: 'Molta luce',
     giorniAcqua: 6,
